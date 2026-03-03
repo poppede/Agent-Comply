@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EU Compliance Intelligence Pipeline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:       #08090d;
+      --bg-1:     #0e1118;
+      --bg-2:     #141820;
+      --bg-3:     #1b2030;
+      --border:   #242b3d;
+      --border-hi:#2e3954;
+      --ink:      #e8eaf2;
+      --ink-2:    #8892a8;
+      --ink-3:    #4e5870;
+      --accent:   #3b82f6;
+      --accent-2: #60a5fa;
+      --teal:     #2dd4bf;
+      --amber:    #f59e0b;
+      --red:      #ef4444;
+      --green:    #22c55e;
+      --low-bg:   #0d2318;
+      --low-bd:   #166534;
+      --low-ink:  #4ade80;
+      --med-bg:   #211a08;
+      --med-bd:   #78350f;
+      --med-ink:  #fbbf24;
+      --hi-bg:    #200d0d;
+      --hi-bd:    #7f1d1d;
+      --hi-ink:   #f87171;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Syne', sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Noise texture overlay ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.6;
+    }
+
+    /* ── Ambient glow ── */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -20%;
+      left: -10%;
+      width: 60%;
+      height: 70%;
+      background: radial-gradient(ellipse, rgba(59,130,246,0.06) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Header ── */
+    header {
+      position: relative;
+      z-index: 10;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(to bottom, rgba(14,17,24,0.95), rgba(8,9,13,0.9));
+      backdrop-filter: blur(12px);
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      height: 60px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo-mark {
+      width: 32px;
+      height: 32px;
+      border: 1.5px solid var(--accent);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+      box-shadow: 0 0 12px rgba(59,130,246,0.2);
+    }
+
+    .header-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .header-sub {
+      font-size: 11px;
+      color: var(--ink-3);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.04em;
+    }
+
+    .header-tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 3px;
+      background: var(--bg-3);
+      border: 1px solid var(--border);
+      color: var(--ink-2);
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    .tag:hover { border-color: var(--accent); color: var(--accent-2); }
+
+    /* ── Shell layout ── */
+    .shell {
+      position: relative;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 0;
+      max-width: 1440px;
+      margin: 0 auto;
+      min-height: calc(100vh - 60px);
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      background: rgba(14,17,24,0.5);
+      position: sticky;
+      top: 60px;
+      height: calc(100vh - 60px);
+      overflow-y: auto;
+    }
+
+    .sidebar::-webkit-scrollbar { width: 4px; }
+    .sidebar::-webkit-scrollbar-track { background: transparent; }
+    .sidebar::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+
+    .section-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 4px;
+    }
+
+    .field-group { display: flex; flex-direction: column; gap: 14px; }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+
+    label.field-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    select, input[type="text"], textarea {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--ink);
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      padding: 9px 12px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234e5870' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 32px;
+      cursor: pointer;
+    }
+
+    select option { background: var(--bg-2); }
+
+    select:focus, input[type="text"]:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.12);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+      line-height: 1.5;
+    }
+
+    /* ── Checkboxes ── */
+    .flags-group {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .flag-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .flag-item input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      min-width: 15px;
+      border: 1.5px solid var(--border-hi);
+      border-radius: 3px;
+      background: var(--bg-3);
+      cursor: pointer;
+      margin-top: 1px;
+      transition: background 0.15s, border-color 0.15s;
+      position: relative;
+    }
+
+    .flag-item input[type="checkbox"]:checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .flag-item input[type="checkbox"]:checked::after {
+      content: '';
+      position: absolute;
+      left: 3px; top: 1px;
+      width: 5px; height: 8px;
+      border: 2px solid #fff;
+      border-top: none; border-left: none;
+      transform: rotate(45deg);
+    }
+
+    .flag-text {
+      font-size: 12px;
+      color: var(--ink-2);
+      line-height: 1.4;
+    }
+
+    /* ── Buttons ── */
+    .btn-group { display: flex; flex-direction: column; gap: 8px; }
+
+    .btn {
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 11px 16px;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: white;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .btn:hover::after { opacity: 0.05; }
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(59,130,246,0.3);
+    }
+
+    .btn-primary:hover { box-shadow: 0 6px 24px rgba(59,130,246,0.45); }
+
+    .btn-secondary {
+      background: var(--bg-3);
+      color: var(--ink-2);
+      border: 1px solid var(--border-hi);
+    }
+
+    .btn-secondary:hover { color: var(--ink); border-color: var(--ink-3); }
+
+    /* ── Main content ── */
+    .main {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    /* ── Output grid ── */
+    .output-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      animation: rise 0.3s ease forwards;
+      transition: border-color 0.2s;
+    }
+
+    .card:hover { border-color: var(--border-hi); }
+
+    .card.full { grid-column: 1 / -1; }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-header {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .agent-name {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .sev-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .sev-low  { background: var(--low-bg); border: 1px solid var(--low-bd); color: var(--low-ink); }
+    .sev-medium { background: var(--med-bg); border: 1px solid var(--med-bd); color: var(--med-ink); }
+    .sev-high { background: var(--hi-bg); border: 1px solid var(--hi-bd); color: var(--hi-ink); }
+
+    .card-body { padding: 14px 16px; }
+
+    .brief-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .brief-list li {
+      font-size: 12.5px;
+      color: var(--ink-2);
+      line-height: 1.5;
+      padding-left: 14px;
+      position: relative;
+    }
+
+    .brief-list li::before {
+      content: '›';
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* ── Details / JSON ── */
+    details {
+      border-top: 1px solid var(--border);
+      margin-top: 0;
+    }
+
+    summary {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      padding: 10px 16px;
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.15s;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    summary::-webkit-details-marker { display: none; }
+
+    summary::before {
+      content: '▶';
+      font-size: 7px;
+      transition: transform 0.2s;
+      display: inline-block;
+    }
+
+    details[open] summary::before { transform: rotate(90deg); }
+    details[open] summary { color: var(--ink-2); }
+    summary:hover { color: var(--ink-2); }
+
+    pre {
+      margin: 0;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      padding: 14px 16px;
+      overflow: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      line-height: 1.6;
+      color: #94a3b8;
+      max-height: 300px;
+    }
+
+    /* ── Additional pill tags ── */
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 3px;
+      background: var(--bg-3);
+      border: 1px solid var(--border);
+      color: var(--ink-2);
+    }
+
+    .pill.human-review {
+      background: rgba(245,158,11,0.1);
+      border-color: rgba(245,158,11,0.3);
+      color: var(--amber);
+    }
+
+    .pill.auto-queue {
+      background: rgba(34,197,94,0.08);
+      border-color: rgba(34,197,94,0.25);
+      color: var(--green);
+    }
+
+    /* ── Audit log ── */
+    .log-card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .log-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .log-title {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .log-table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    thead tr { border-bottom: 1px solid var(--border); }
+
+    th {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      padding: 10px 14px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s;
+    }
+
+    tbody tr:hover { background: var(--bg-2); }
+    tbody tr:last-child { border-bottom: none; }
+
+    td {
+      padding: 10px 14px;
+      color: var(--ink-2);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    td.sev-cell-high { color: var(--hi-ink); }
+    td.sev-cell-medium { color: var(--med-ink); }
+    td.sev-cell-low { color: var(--low-ink); }
+
+    /* ── Empty / idle state ── */
+    .idle-state {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 24px;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .idle-icon {
+      width: 48px;
+      height: 48px;
+      border: 1px solid var(--border-hi);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-3);
+      font-size: 22px;
+    }
+
+    .idle-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink-2);
+    }
+
+    .idle-body {
+      font-size: 13px;
+      color: var(--ink-3);
+      max-width: 340px;
+      line-height: 1.6;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .output-grid { grid-template-columns: 1fr; }
+      .header-tags { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-left">
+      <div class="logo-mark">EU</div>
+      <div>
+        <div class="header-title">Compliance Intelligence Pipeline</div>
+        <div class="header-sub">Five-Agent Regulatory Processing System</div>
+      </div>
+    </div>
+    <div class="header-tags">
+      <span class="tag">GDPR</span>
+      <span class="tag">EU AI Act</span>
+      <span class="tag">DORA</span>
+      <span class="tag">PSD2</span>
+      <span class="tag">AMLD6</span>
+      <span class="tag">EBA</span>
+    </div>
+  </header>
+
+  <div class="shell">
+
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar">
+
+      <div>
+        <div class="section-label">Signal Input</div>
+        <div class="field-group">
+          <div class="field">
+            <label class="field-label" for="domain">Domain</label>
+            <select id="domain">
+              <option>Payments</option>
+              <option>Investments</option>
+              <option>Credit Risk</option>
+              <option>Anti-Money Laundering</option>
+              <option>Know-Your-Customer</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="eventType">Event Type</label>
+            <input id="eventType" type="text" placeholder="e.g., sanctions match, model drift" />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="source">Source / Citation</label>
+            <input id="source" type="text" placeholder="e.g., EBA/GL/2024/11, alert ID" />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="summary">Event Summary</label>
+            <textarea id="summary" placeholder="Describe signal, impacted process, and known timeline."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Regulatory Flags</div>
+        <div class="flags-group">
+          <label class="flag-item">
+            <input type="checkbox" id="flagRights" />
+            <span class="flag-text">Affects customer rights (GDPR Art. 22 / fairness)</span>
+          </label>
+          <label class="flag-item">
+            <input type="checkbox" id="flagReporting" />
+            <span class="flag-text">Triggers regulatory reporting obligations</span>
+          </label>
+          <label class="flag-item">
+            <input type="checkbox" id="flagOps" />
+            <span class="flag-text">High-impact operational change required</span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Actions</div>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="runBtn">▶ Run Pipeline</button>
+          <button class="btn btn-secondary" id="sampleBtn">Load High-Severity Sample</button>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ── Main ── -->
+    <main class="main">
+
+      <div class="output-grid" id="outputGrid">
+        <div class="idle-state">
+          <div class="idle-icon">⬡</div>
+          <div class="idle-title">Pipeline Idle</div>
+          <div class="idle-body">Configure a regulatory signal in the left panel and run the pipeline to generate agent outputs and escalation routing.</div>
+        </div>
+      </div>
+
+      <div class="log-card">
+        <div class="log-header">
+          <div class="log-title">
+            <div class="agent-name">Audit Log</div>
+            <div class="card-title">Traceability Ledger</div>
+          </div>
+        </div>
+        <div class="log-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp (UTC)</th>
+                <th>Domain</th>
+                <th>Severity</th>
+                <th>Routed To</th>
+                <th>Owner</th>
+              </tr>
+            </thead>
+            <tbody id="logBody">
+              <tr><td colspan="5" style="color:var(--ink-3); text-align:center; padding: 20px;">No events logged yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    const policyMap = {
+      "Payments": ["POL-PSD2-07 Strong Customer Authentication", "POL-FRAUD-04 Real-time Monitoring"],
+      "Investments": ["POL-MiFID-11 Suitability Governance", "POL-MAR-03 Market Abuse Controls"],
+      "Credit Risk": ["POL-AI-09 Automated Decisions & Explainability", "POL-MRM-02 Model Risk Management"],
+      "Anti-Money Laundering": ["POL-AML-01 Transaction Monitoring", "POL-SAN-08 Sanctions Screening"],
+      "Know-Your-Customer": ["POL-KYC-05 Identity Verification", "POL-GDPR-12 Special Category Data Handling"]
+    };
+
+    const owners = {
+      low: "Compliance Operations",
+      medium: "Compliance Operations",
+      high: "Legal Team + Data Protection Office + Risk Committee"
+    };
+
+    const domains = ["Payments", "Investments", "Credit Risk", "Anti-Money Laundering", "Know-Your-Customer"];
+
+    const riskKeywords = {
+      high: ["gdpr breach", "data breach", "sanctions", "aml alert", "high-risk transaction", "article 22", "ai anomaly", "unauthorised access"],
+      medium: ["repeated kyc", "unusual transaction", "system inconsistency", "control weakness", "process deviation"]
+    };
+
+    function nowIso() { return new Date().toISOString(); }
+
+    function scoreSeverity(text) {
+      const t = text.toLowerCase();
+      if (riskKeywords.high.some(k => t.includes(k))) return "high";
+      if (riskKeywords.medium.some(k => t.includes(k))) return "medium";
+      return "low";
+    }
+
+    function renderJSON(obj) {
+      return `<pre>${JSON.stringify(obj, null, 2)}</pre>`;
+    }
+
+    function renderBrief(lines) {
+      return `<ul class="brief-list">${lines.map(line => `<li>${line}</li>`).join("")}</ul>`;
+    }
+
+    function getBriefByAgent(title, payload) {
+      if (title === "Researcher") {
+        return [
+          `Detected a <strong>${payload.inferred_severity}</strong> severity signal in ${payload.regulatory_domain}.`,
+          `Source: ${payload.source_and_citation}.`,
+          `Relevance score is <strong>${payload.relevance_score}/10</strong> with review expected in 5 business days.`,
+          `Summary: ${payload.plain_language_summary || "No summary provided."}`
+        ];
+      }
+      if (title === "Designer") {
+        return [
+          `Gap assessment: <strong>${payload.compliance_gap_assessment}</strong>.`,
+          `Affected policies: ${payload.affected_policies.join("; ")}.`,
+          `Implementation effort: <strong>${payload.implementation_effort}</strong>.`,
+          `Recommended path: ${payload.recommended_remediation_pathway}`
+        ];
+      }
+      if (title === "Maker") {
+        if (payload.status) return [payload.status];
+        return [
+          `${payload.document_type} prepared (${payload.version}).`,
+          `Key sections: ${payload.key_sections.join(", ")}.`,
+          `Employee impact: ${payload.employee_impact_summary}`,
+          payload.review_required_markers.length
+            ? `Legal checkpoints: <strong>${payload.review_required_markers.length} marker(s)</strong>.`
+            : "No legal checkpoints flagged in draft."
+        ];
+      }
+      if (title === "Marketer") {
+        return [
+          `Objective: ${payload.objective}`,
+          `Audience: ${payload.audience.join(", ")}.`,
+          `Channels: ${payload.channel_plan.join(", ")}.`,
+          `Escalation note: ${payload.escalation_note}`
+        ];
+      }
+      if (title === "Manager") {
+        return [
+          payload.executive_summary,
+          `Priority: <strong>${payload.priority}</strong>. Owner: ${payload.owner}.`,
+          `Routing: ${payload.routed_to.join(", ")}.`,
+          `Decision deadline: ${payload.hard_deadline}`
+        ];
+      }
+      return ["No summary available."];
+    }
+
+    function readInputs() {
+      return {
+        id: crypto.randomUUID().slice(0, 8),
+        timestamp: nowIso(),
+        domain: document.getElementById("domain").value,
+        eventType: document.getElementById("eventType").value.trim() || "Unspecified event",
+        source: document.getElementById("source").value.trim() || "Internal monitoring feed",
+        summary: document.getElementById("summary").value.trim() || "No summary provided.",
+        flags: {
+          customerRights: document.getElementById("flagRights").checked,
+          reporting: document.getElementById("flagReporting").checked,
+          highImpactOps: document.getElementById("flagOps").checked
+        }
+      };
+    }
+
+    function agentResearcher(input) {
+      const body = `${input.eventType}. ${input.summary} ${input.source}`;
+      const severity = scoreSeverity(body);
+      const relevance = domains.includes(input.domain) ? (severity === "high" ? 10 : severity === "medium" ? 7 : 4) : 2;
+      return {
+        regulatory_change_id: `RC-${input.id}`,
+        source_and_citation: input.source,
+        jurisdictions: ["EU", "EEA (where applicable)"],
+        effective_date_or_deadline: "Review within 5 business days unless earlier legal deadline applies",
+        regulatory_domain: input.domain,
+        change_type: severity === "high" ? "AMENDMENT" : "GUIDANCE",
+        plain_language_summary: input.summary.slice(0, 150),
+        relevance_score: relevance,
+        inferred_severity: severity
+      };
+    }
+
+    function agentDesigner(change, input) {
+      let gap = "COMPLIANT";
+      if (change.inferred_severity === "medium") gap = "PARTIAL GAP";
+      if (change.inferred_severity === "high") gap = "FULL GAP";
+      if (input.flags.customerRights) gap = "AMBIGUOUS";
+      return {
+        regulatory_change_id: change.regulatory_change_id,
+        affected_policies: policyMap[input.domain] || ["POL-GEN-00 General Controls"],
+        affected_business_units: [input.domain, "Compliance Operations"],
+        compliance_gap_assessment: gap,
+        implementation_effort: gap === "FULL GAP" ? "HIGH" : gap === "PARTIAL GAP" ? "MEDIUM" : "LOW",
+        risk_exposure_if_non_compliant: change.inferred_severity === "high" ? "Potential supervisory action, fines, and customer harm." : "Operational and documentation risk.",
+        recommended_remediation_pathway: gap === "COMPLIANT" ? "Archive and monitor." : "Draft control update, legal review, and tracked rollout."
+      };
+    }
+
+    function agentMaker(posture, change) {
+      if (posture.compliance_gap_assessment === "COMPLIANT") return null;
+      const reviewMarkers = [];
+      if (posture.compliance_gap_assessment === "AMBIGUOUS") reviewMarkers.push("[REVIEW REQUIRED] Legal interpretation needed.");
+      if (change.inferred_severity === "high") reviewMarkers.push("[REVIEW REQUIRED] Supervisory notification decision.");
+      if (change.regulatory_domain === "Credit Risk") reviewMarkers.push("[REVIEW REQUIRED] Explainability and fairness controls.");
+      return {
+        draft_id: `DR-${change.regulatory_change_id}`,
+        version: "DRAFT v1.0 - PENDING LEGAL REVIEW",
+        document_type: posture.compliance_gap_assessment === "FULL GAP" ? "New policy draft" : "Policy redline + control memo",
+        key_sections: ["Scope", "Purpose", "Requirements", "Enforcement", "Implementation checklist"],
+        review_required_markers: reviewMarkers,
+        employee_impact_summary: "Process and escalation responsibilities updated for frontline and control teams."
+      };
+    }
+
+    function agentMarketer(change, posture, draft) {
+      const audience = posture.compliance_gap_assessment === "COMPLIANT"
+        ? ["Compliance Operations"]
+        : ["Business Unit Leads", "Legal Team", "Control Owners"];
+      return {
+        comms_id: `CM-${change.regulatory_change_id}`,
+        objective: "Communicate impact, required actions, and deadlines with neutral legal-safe language.",
+        audience,
+        channel_plan: ["Weekly compliance bulletin", "Targeted owner brief", "Control implementation FAQ"],
+        message_frame: "What changed, why it matters, what teams must do next, and who approves final decisions.",
+        escalation_note: draft && draft.review_required_markers.length > 0 ? "Contains legal-review checkpoints." : "Informational only."
+      };
+    }
+
+    function agentManager(change, posture, draft, comms, input) {
+      const severity = change.inferred_severity;
+      const mustRouteHuman =
+        severity === "high" ||
+        posture.compliance_gap_assessment === "AMBIGUOUS" ||
+        input.flags.customerRights ||
+        input.flags.reporting ||
+        input.flags.highImpactOps ||
+        (draft && draft.review_required_markers.length > 3);
+
+      const routedTo = mustRouteHuman
+        ? ["Legal Team", "Data Protection Office", "Risk Committee"]
+        : ["Compliance Operations"];
+
+      return {
+        decision_package_id: `DP-${change.regulatory_change_id}`,
+        executive_summary: mustRouteHuman
+          ? "Human counsel routing required due to rights/reporting/high-impact conditions or high severity."
+          : "No immediate counsel routing required; monitored through standard compliance workflow.",
+        route_to_human: mustRouteHuman,
+        routed_to: routedTo,
+        priority: severity === "high" ? "HIGH" : severity === "medium" ? "MEDIUM" : "LOW",
+        owner: owners[severity],
+        decision_options: [
+          "Option A: Immediate legal review and temporary control hardening.",
+          "Option B: Time-boxed remediation with staged sign-offs.",
+          "Option C: Monitor under enhanced controls pending clarifications."
+        ],
+        hard_deadline: "Effective date minus implementation buffer (default 30 days unless overridden by legal).",
+        audit_trail: {
+          regulatory_change: change,
+          posture_map: posture,
+          draft_package: draft,
+          stakeholder_package: comms
+        }
+      };
+    }
+
+    function card(agentLabel, subtitle, payload, severity) {
+      const sevClass = severity ? `sev-${severity}` : "";
+      const sevBadge = severity ? `<span class="sev-badge ${sevClass}">${severity.toUpperCase()}</span>` : "";
+      const brief = renderBrief(getBriefByAgent(agentLabel, payload));
+      return `
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <div class="agent-name">${agentLabel}</div>
+              <div class="card-title">${subtitle}</div>
+            </div>
+            ${sevBadge}
+          </div>
+          <div class="card-body">${brief}</div>
+          <details>
+            <summary>Structured Output</summary>
+            ${renderJSON(payload)}
+          </details>
+        </article>
+      `;
+    }
+
+    function pushLog(manager, input, severity) {
+      const key = "euComplianceAuditLog_v2";
+      let rows = [];
+      try { rows = JSON.parse(localStorage.getItem(key) || "[]"); } catch(e) {}
+      rows.unshift({ ts: nowIso(), domain: input.domain, severity, routedTo: manager.routed_to.join(", "), owner: manager.owner });
+      try { localStorage.setItem(key, JSON.stringify(rows.slice(0, 50))); } catch(e) {}
+      drawLog(rows);
+    }
+
+    function drawLog(rows) {
+      const key = "euComplianceAuditLog_v2";
+      if (!rows) {
+        try { rows = JSON.parse(localStorage.getItem(key) || "[]"); } catch(e) { rows = []; }
+      }
+      const body = document.getElementById("logBody");
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="5" style="color:var(--ink-3); text-align:center; padding: 20px;">No events logged yet.</td></tr>`;
+        return;
+      }
+      body.innerHTML = rows.map(r => `
+        <tr>
+          <td>${r.ts}</td>
+          <td>${r.domain}</td>
+          <td class="sev-cell-${r.severity}">${r.severity.toUpperCase()}</td>
+          <td>${r.routedTo}</td>
+          <td>${r.owner}</td>
+        </tr>
+      `).join("");
+    }
+
+    function runPipeline() {
+      const input = readInputs();
+      const change = agentResearcher(input);
+
+      if (change.relevance_score <= 2) {
+        document.getElementById("outputGrid").innerHTML = `
+          <article class="card full">
+            <div class="card-header">
+              <div>
+                <div class="agent-name">Manager</div>
+                <div class="card-title">Discarded — Low Relevance</div>
+              </div>
+              <span class="sev-badge sev-low">DISCARDED</span>
+            </div>
+            <div class="card-body">
+              ${renderBrief([
+                `Item relevance score is ${change.relevance_score}/10.`,
+                "Logged as non-material under proportionality controls.",
+                "No further escalation required unless new evidence emerges."
+              ])}
+            </div>
+            <details>
+              <summary>Structured Output</summary>
+              ${renderJSON(change)}
+            </details>
+          </article>`;
+        return;
+      }
+
+      const posture = agentDesigner(change, input);
+      const draft = agentMaker(posture, change);
+      const comms = agentMarketer(change, posture, draft);
+      const manager = agentManager(change, posture, draft, comms, input);
+
+      const routingPill = manager.route_to_human
+        ? `<span class="pill human-review">Human Review Required</span>`
+        : `<span class="pill auto-queue">Auto-Queue</span>`;
+
+      document.getElementById("outputGrid").innerHTML = [
+        card("Researcher", "Regulatory Signal Classification", change, change.inferred_severity),
+        card("Designer", "Posture Map & Gap Assessment", posture, change.inferred_severity),
+        card("Maker", "Draft Policy / Control Package", draft || { status: "No draft required — status is COMPLIANT." }, change.inferred_severity),
+        card("Marketer", "Stakeholder Communication Package", comms, change.inferred_severity),
+        `<article class="card full">
+          <div class="card-header">
+            <div>
+              <div class="agent-name">Manager</div>
+              <div class="card-title">Decision Package & Routing</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <span class="sev-badge sev-${change.inferred_severity}">${change.inferred_severity.toUpperCase()}</span>
+              ${routingPill}
+            </div>
+          </div>
+          <div class="card-body">
+            ${renderBrief(getBriefByAgent("Manager", manager))}
+          </div>
+          <details>
+            <summary>Structured Output</summary>
+            ${renderJSON(manager)}
+          </details>
+        </article>`
+      ].join("");
+
+      pushLog(manager, input, change.inferred_severity);
+    }
+
+    document.getElementById("runBtn").addEventListener("click", runPipeline);
+    document.getElementById("sampleBtn").addEventListener("click", () => {
+      document.getElementById("domain").value = "Anti-Money Laundering";
+      document.getElementById("eventType").value = "Sanctions match with cross-border high-risk transaction";
+      document.getElementById("source").value = "AMLD6 monitoring alert AML-2026-00341";
+      document.getElementById("summary").value = "Automated screening flagged a potential sanctions match linked to a high-risk transaction pattern and inconsistent KYC records.";
+      document.getElementById("flagRights").checked = false;
+      document.getElementById("flagReporting").checked = true;
+      document.getElementById("flagOps").checked = true;
+      runPipeline();
+    });
+
+    drawLog();
+  </script>
+
+</body>
+</html>
